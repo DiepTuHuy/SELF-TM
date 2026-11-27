@@ -1,0 +1,21 @@
+# ---- kết quả chạy ----
+outputs/
+hupo_results_*/
+
+# ---- trọng số mô hình: tự tải khi chạy (xem README.md), KHÔNG đưa vào git ----
+data_and_model/mdlm/outputs_gosai/
+data_and_model/mdlm/reward_bp_results_final/
+data_and_model/mdlm/gosai_data/binary_atac_cell_lines.ckpt
+data_and_model/pmpnn/
+data_and_model/protein_rewardbp/
+data_and_model/protein_oracle/
+# bản đã chuẩn hoá (drk_*.pt, f_bank.pt): dựng lại bằng data pipeline
+data_and_model/selftm_processed/
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+
+.DS_Store
