@@ -1,14 +1,13 @@
 """Trực quan hoá KẾT QUẢ benchmark DNA — 2 hình:
 
-     dna_sosanh.png  SELF-TM so với DRAKES và SDPO trên 4 thước đo (Pred-Activity, ATAC-Acc, tương quan 3-mer, log-likelihood)
      dna_selftm.png  Ảnh hưởng của từng siêu tham số của SELF-TM (λ, α, ε, temper, buf, n_sub, lr) lên các chỉ số (đợt quét S2)
-     dna_bang.png    Bảng số liệu toàn bộ phương pháp như Bảng 1 của SDPO (11 phương pháp trong bài báo + SELF-TM + RKL-PPO, WDCE mình chạy)
+     dna_tatca.png   Biểu đồ cột so sánh toàn bộ phương pháp của Bảng 1 SDPO (11 phương pháp trong bài báo + SELF-TM + RKL-PPO, WDCE mình chạy)
 
    Nguồn số liệu
      - SELF-TM: selftm_dna/results/results.csv (kết quả đã chạy, bản gộp D1 + D2 + đợt quét S2).
      - DRAKES, SDPO, mô hình gốc: selftm_dna/results/published_baselines.csv — số CÔNG BỐ trong bài báo, trung bình 3 seed:
        SDPO (arXiv 2507.04832) Bảng 1; DRAKES (arXiv 2410.13643) Bảng 1 (trùng số DRAKES trong bảng của SDPO).
-   Hai điểm SELF-TM trong hình so sánh:
+   Hai điểm SELF-TM trong hình dna_tatca.png:
      (1) λ = 0,2, cấu hình CHỐT TRƯỚC (cách chọn trong log.txt: cấu hình J_low cao nhất trên seed 0–1), đo trên 3 seed mới 2–4;
      (2) λ = 0,05 của đợt quét S2: cấu hình J_low cao nhất trên seed 0–1, đo trên chính hai seed đó (nên hơi lạc quan), đọc theo
          bộ lấy mẫu của DRAKES ('@mdlm'). λ = 0,05 được chọn vì ở đó mô hình lệch π_old xa gần bằng DRAKES (KL_path 28,5 so với 30,8).
@@ -61,70 +60,6 @@ def selftm_points(final):
     co = lambda c: b[c + "@mdlm"].where(b[c + "@mdlm"].notna(), b[c])            # ưu tiên số đo bằng bộ lấy mẫu của DRAKES
     B = pd.DataFrame(dict(act=co("act_med"), atac=100 * co("atac_acc"), k3=co("kmer3"), ll=co("app_ll"), seed=b.seed))
     return {"SELF": A, "SELF2": B}, best, best2
-
-
-def bars(ax, items, fmt, delta_note=None):
-    """Biểu đồ cột: items = [(màu, giá trị, (min, max) hoặc None, in đậm?)]. Không trục y — mỗi cột có nhãn số."""
-    n = len(items)
-    vals = [it[1] for it in items]
-    for i, (c, v, rng, bold) in enumerate(items):
-        ax.bar(i, v, width=0.72, color=c, zorder=2)
-        if rng is not None:
-            ax.plot([i, i], rng, color=INK, lw=1.4, zorder=4)
-        top = rng[1] if (rng is not None and v >= 0) else v
-        bot = rng[0] if (rng is not None and v < 0) else v
-        y = top if v >= 0 else bot
-        ax.annotate(fmt.format(v), (i, y), xytext=(0, 6 if v >= 0 else -6), textcoords="offset points", ha="center",
-                    va="bottom" if v >= 0 else "top", fontsize=13 if bold else 11.5, fontweight="bold" if bold else "normal")
-    lo, hi = min(min(vals), 0), max(max(vals), 0)
-    ext = [it[2] for it in items if it[2] is not None]
-    if ext:
-        lo, hi = min(lo, min(e[0] for e in ext)), max(hi, max(e[1] for e in ext))
-    pad = 0.16 * (hi - lo)
-    ax.set_ylim(lo - (pad if lo < 0 else 0), hi + pad)
-    ax.axhline(0, color=INK2, lw=0.9, zorder=3)
-    ax.set_xlim(-0.6, n - 0.4)
-    ax.set_xticks([])
-    ax.set_yticks([])
-    ax.grid(False)
-    ax.spines["left"].set_visible(False)
-    ax.spines["bottom"].set_visible(False)
-
-
-def lim(runs):
-    return (float(runs.min()), float(runs.max()))
-
-
-def fig_sosanh(final, ref, pub, out):
-    S, best, best2 = selftm_points(final)
-    pre_ll = float(pub.loc["Pretrained", "app_loglik_med"])
-    metrics = [("act", "pred_activity_med", "Hoạt tính ↑", "{:.2f}", 0),
-               ("atac", "atac_acc_pct", "ATAC-Acc (%) ↑", "{:.1f}", 0),
-               ("k3", "kmer3_corr", "Giống DNA tự nhiên ↑", "{:.3f}", 0),
-               ("ll", "app_loglik_med", "Độ tự nhiên so với gốc ↑", "{:+.0f}", pre_ll)]     # log-likelihood vẽ theo chênh lệch với mô hình gốc
-    names = [("Mô hình gốc", GRAYC), ("DRAKES", C["DRAKES"]), ("SDPO", C["SDPO"]),
-             ("SELF-TM, λ = 0.2", C["SELF"]), ("SELF-TM, λ = 0.05", C["SELF2"])]
-    fig, ax = plt.subplots(1, 4, figsize=(16.5, 4.9))
-    for a, (k, pk, ttl, fmt, base) in zip(ax, metrics):
-        v = [float(pub.loc[x, pk]) - base for x in ("Pretrained", "DRAKES", "SDPO")]
-        r = [None, None, None]
-        for key in ("SELF", "SELF2"):
-            runs = S[key][k] - base
-            v.append(float(runs.mean()))
-            r.append(lim(runs))
-        lead = int(np.argmax(v[1:])) + 1                                           # dẫn đầu trong các phương pháp (không tính mô hình gốc)
-        a.set_title(ttl, loc="left", pad=10)
-        bars(a, [(names[i][1], v[i], r[i], i == lead) for i in range(5)], fmt)
-    fig.legend(handles=[plt.Rectangle((0, 0), 1, 1, color=c) for _, c in names], labels=[n for n, _ in names], loc="upper center",
-               ncol=5, frameon=False, fontsize=11.5, bbox_to_anchor=(0.5, 0.955), handlelength=1.2)
-    fig.text(0.012, 0.975, "DNA — SELF-TM so với DRAKES và SDPO", fontsize=15, fontweight="bold", va="top")
-    fig.text(0.012, 0.012, "Số in đậm = cao nhất. DRAKES, SDPO, mô hình gốc: số trong bài báo. SELF-TM: kết quả của mình; vạch mảnh = min–max các seed.",
-             fontsize=9.5, color=INK2, va="bottom")
-    fig.tight_layout(rect=(0, 0.05, 1, 0.86), w_pad=2)
-    fig.savefig(os.path.join(out, "dna_sosanh.png"), dpi=150)
-    plt.close(fig)
-    return best, best2
-
 
 
 KNOBS = [("lam", "λ", "độ cứng KL", "{:.3g}"), ("wstep", "α", "bước tiến", "{:.2f}"), ("eps0", "ε", "trộn mô hình gốc", "{:.2f}"),
@@ -190,61 +125,46 @@ def fig_selftm_knobs(df, metrics, title, foot, fname, out):
     plt.close(fig)
 
 
-def draw_table(title, heads, rows, fname, out, note):
-    """Bảng số liệu kiểu Bảng 1 / Bảng 2 của SDPO. rows: dict(label, cells, bold, ours) hoặc dict(section=...)."""
-    nr = len(rows)
-    fig, ax = plt.subplots(figsize=(13.2, 0.46 * nr + 2.5))
-    ax.set_xlim(0, 1)
-    ax.set_ylim(nr + 1.9, -0.2)
-    ax.axis("off")
-    x0, x1 = 0.285, 0.995
-    cx = [x0 + (i + 0.5) * (x1 - x0) / len(heads) for i in range(len(heads))]
-    for x, (en, vi) in zip(cx, heads):
-        ax.text(x, 0.35, en, ha="center", va="center", fontsize=11, fontweight="bold")
-        ax.text(x, 0.95, vi, ha="center", va="center", fontsize=9, color=INK2)
-    ax.plot([0, 1], [1.55, 1.55], color=INK, lw=1.4)
-    ax.plot([0, 1], [-0.1, -0.1], color=INK, lw=1.4)
-    for i, r in enumerate(rows):
-        y = 2.0 + i
-        if "section" in r:
-            ax.text(0.01, y, r["section"], ha="left", va="center", fontsize=10, color=INK2, style="italic")
-            ax.plot([0, 1], [y + 0.5, y + 0.5], color=GRID, lw=0.8)
-            continue
-        if r.get("ours"):
-            ax.add_patch(plt.Rectangle((0, y - 0.5), 1, 1, color="#eaf1fb", zorder=0))
-        ax.text(0.01, y, r["label"], ha="left", va="center", fontsize=11.2, fontweight="bold" if r.get("ours") else "normal")
-        for x, c, b in zip(cx, r["cells"], r["bold"]):
-            ax.text(x, y, c, ha="center", va="center", fontsize=11, fontweight="bold" if b else "normal", color=INK if c != "—" else GRAYC)
-    yb = 2.0 + nr - 0.5
-    ax.plot([0, 1], [yb, yb], color=INK, lw=1.4)
-    fig.text(0.012, 0.985, title, fontsize=14.5, fontweight="bold", va="top")
-    fig.text(0.012, 0.012, note, fontsize=9.3, color=INK2, va="bottom")
-    fig.subplots_adjust(left=0.012, right=0.988, top=0.93, bottom=0.085)
+def hbars(fig_title, panels, rows, fname, out, note, legend):
+    """Biểu đồ cột ngang so sánh TẤT CẢ phương pháp: mỗi ô = một thước đo, mỗi hàng = một phương pháp (thứ tự cố định như trong bảng của SDPO).
+       rows: list dict(label, color, hatch, ours). panels: list dict(title, vals (cùng thứ tự rows, None = chưa tính), fmt, higher)."""
+    n = len(rows)
+    fig, axes = plt.subplots(2, 3, figsize=(15.5, 0.43 * n + 4.6), sharey=True)
+    for a, pn in zip(axes.ravel(), panels):
+        vals = pn["vals"]
+        ok = [v for v in vals if v is not None]
+        best = (max(ok) if pn["higher"] else min(ok))
+        for i, (r, v) in enumerate(zip(rows, vals)):
+            if v is None:
+                a.text(0, i, "—", ha="left", va="center", fontsize=11, color=GRAYC)
+                continue
+            a.barh(i, v, height=0.72, color=r["color"], hatch=r.get("hatch"), edgecolor=SURF if not r.get("hatch") else "#ffffff", linewidth=0, zorder=2)
+            isb = abs(v - best) < 1e-12
+            a.annotate(pn["fmt"].format(v), (v, i), xytext=(5 if v >= 0 else -5, 0), textcoords="offset points",
+                       ha="left" if v >= 0 else "right", va="center", fontsize=11 if isb else 10, fontweight="bold" if isb else "normal")
+        lo, hi = min([0] + ok), max([0] + ok)
+        span = hi - lo
+        a.set_xlim(lo - (0.18 * span if lo < 0 else 0), hi + 0.2 * span)
+        a.axvline(0, color=INK2, lw=0.9, zorder=3)
+        a.set_title(pn["title"], loc="left", fontsize=12.5, fontweight="bold", pad=8)
+        a.set_xticks([])
+        a.grid(False)
+        a.spines["bottom"].set_visible(False)
+    axes[0, 0].set_ylim(n - 0.4, -0.7)
+    axes[0, 0].set_yticks(range(n), [r["label"] for r in rows], fontsize=10.5)
+    axes[1, 0].set_yticks(range(n), [r["label"] for r in rows], fontsize=10.5)
+    for a in axes.ravel():
+        a.tick_params(axis="y", length=0)
+    for r_ in (0, 1):
+        for i, t in enumerate(axes[r_, 0].get_yticklabels()):
+            t.set_fontweight("bold" if rows[i].get("ours") else "normal")
+    fig.text(0.012, 0.985, fig_title, fontsize=15, fontweight="bold", va="top")
+    fig.legend(handles=[plt.Rectangle((0, 0), 1, 1, color=c) for _, c in legend], labels=[l for l, _ in legend], loc="upper center",
+               ncol=len(legend), frameon=False, fontsize=11, bbox_to_anchor=(0.5, 0.955), handlelength=1.2)
+    fig.text(0.012, 0.012, note, fontsize=9.5, color=INK2, va="bottom")
+    fig.tight_layout(rect=(0, 0.04, 1, 0.9), h_pad=2.2, w_pad=1.2)
     fig.savefig(os.path.join(out, fname), dpi=150)
     plt.close(fig)
-
-
-def fmt_sd(sd):
-    """Độ lệch chuẩn: 1 chữ số thập phân nếu ≥ 1, 2 nếu ≥ 0,1, còn lại 2 chữ số có nghĩa (giống cách bài báo ghi)."""
-    return f"{sd:.1f}" if sd >= 1 else (f"{sd:.2f}" if sd >= 0.1 else f"{sd:.2g}")
-
-
-def cell(v, sd, f):
-    """'giá trị (độ lệch chuẩn)' như trong bài báo; thiếu số thì '—'."""
-    if v is None or (isinstance(v, float) and np.isnan(v)):
-        return "—"
-    s = f.format(v)
-    return s if sd is None or (isinstance(sd, float) and np.isnan(sd)) else f"{s} ({fmt_sd(sd)})"
-
-
-def best_flags(cols, higher):
-    """cols: list các cột (list số hoặc None); trả cờ in đậm = tốt nhất mỗi cột."""
-    out = []
-    for vals, hi in zip(cols, higher):
-        ok = [v for v in vals if v is not None and not (isinstance(v, float) and np.isnan(v))]
-        b = (max(ok) if hi else min(ok)) if ok else None
-        out.append([v is not None and b is not None and not (isinstance(v, float) and np.isnan(v)) and abs(v - b) < 1e-12 for v in vals])
-    return out
 
 
 def fig_selftm(df, out):
@@ -266,36 +186,30 @@ def baseline_runs(final, kind):
     return final[(final.method == best) & (final.lam == 0.2) & final.seed.isin(FRESH)]
 
 
-def fig_bang(final, pub, out):
+def fig_tatca(final, pub, out):
     S, _, _ = selftm_points(final)
     order = ["Pretrained", "CG", "SMC", "TDS", "CFG", "D2-DPO", "VRPO", "DDPP-IS", "DRAKES", "diffu-GRPO", "SDPO"]
-    pcols = [("pred_activity_med", "pred_activity_sd", "{:.2f}"), ("atac_acc_pct", "atac_acc_sd", "{:.1f}"), ("kmer3_corr", "kmer3_sd", "{:.3f}"),
-             ("jaspar_corr", "jaspar_sd", "{:.3f}"), ("app_loglik_med", "app_loglik_sd", "{:.0f}"), ("entropy_med", "entropy_sd", "{:.0f}")]
-    ours = []                                                                   # (nhãn, {cột: (giá trị, sd)})
-    def mk(label, runs):
-        m = {}
-        for (pk, sk, _), k in zip(pcols, ["act", "atac", "k3", None, "ll", None]):
-            m[pk] = (None, None) if k is None else (float(runs[k].mean()), float(runs[k].std(ddof=1)) if len(runs) > 1 else None)
-        return label, m
-    ours.append(mk("SELF-TM, λ = 0.2 (chốt trước)", S["SELF"]))
-    ours.append(mk("SELF-TM, λ = 0.05 (quét S2)", S["SELF2"]))
+    pre_ll = float(pub.loc["Pretrained", "app_loglik_med"])
+    keys = [("pred_activity_med", "act"), ("atac_acc_pct", "atac"), ("kmer3_corr", "k3"), ("jaspar_corr", None), ("app_loglik_med", "ll"), ("entropy_med", None)]
+    def mine(runs):
+        return {pk: (None if k is None else float(runs[k].mean())) for pk, k in keys}
+    ours = [("SELF-TM, λ = 0.2", mine(S["SELF"]), C["SELF"], None), ("SELF-TM, λ = 0.05", mine(S["SELF2"]), C["SELF2"], None)]
     for kind, nm in (("ppo", "RKL-PPO *"), ("wdce", "WDCE *")):
         r = baseline_runs(final, kind)
-        ours.append(mk(nm, pd.DataFrame(dict(act=r.act_med, atac=100 * r.atac_acc, k3=r.kmer3, ll=r.app_ll))))
-    allv = [[float(pub.loc[m, pk]) for m in order] + [o[1][pk][0] for o in ours] for pk, _, _ in pcols]
-    bold = best_flags(allv, [True] * 6)
-    rows = [dict(section="Số trong bài báo (3 seed)")]
-    for i, m in enumerate(order):
-        rows.append(dict(label=m, cells=[cell(float(pub.loc[m, pk]), float(pub.loc[m, sk]), f) for pk, sk, f in pcols], bold=[bold[c][i] for c in range(6)]))
-    rows.append(dict(section="Kết quả của mình"))
-    for j, (lab, m) in enumerate(ours):
-        i = len(order) + j
-        rows.append(dict(label=lab, ours=True, cells=[cell(m[pk][0], m[pk][1], f) for pk, sk, f in pcols], bold=[bold[c][i] for c in range(6)]))
-    heads = [("Pred-Activity ↑", "hoạt tính"), ("ATAC-Acc (%) ↑", "chuỗi \"mở\""), ("3-mer Corr ↑", "giống DNA tự nhiên"),
-             ("JASPAR Corr ↑", "khớp motif TF"), ("App-Log-Lik ↑", "độ tự nhiên"), ("Entropy ↑", "độ đa dạng")]
-    draw_table("DNA — bảng so sánh các phương pháp (như Bảng 1 của SDPO)", heads, rows, "dna_bang.png", out,
-               "In đậm = tốt nhất mỗi cột (tính cả SELF-TM). Ngoặc = độ lệch chuẩn giữa các seed. \"—\" = chưa tính.\n"
-               "* RKL-PPO, WDCE: mình chạy lại trong pipeline của mình (λ = 0.2, 3 seed mới). SELF-TM: giải thích hai dòng λ ở hình so sánh.")
+        ours.append((nm, mine(pd.DataFrame(dict(act=r.act_med, atac=100 * r.atac_acc, k3=r.kmer3, ll=r.app_ll))), "#cfcec8", "///"))
+    own = {"DRAKES": C["DRAKES"], "SDPO": C["SDPO"], "Pretrained": GRAYC}
+    rows = [dict(label=m, color=own.get(m, "#cfcec8")) for m in order] + [dict(label=l, color=c, hatch=h, ours=True) for l, _, c, h in ours]
+    def vals(pk, base=0.0):
+        return [float(pub.loc[m, pk]) - base for m in order] + [None if o[1][pk] is None else o[1][pk] - base for o in ours]
+    panels = [dict(title="Hoạt tính ↑", vals=vals("pred_activity_med"), fmt="{:.2f}", higher=True),
+              dict(title="ATAC-Acc (%) ↑", vals=vals("atac_acc_pct"), fmt="{:.1f}", higher=True),
+              dict(title="Giống DNA tự nhiên (3-mer) ↑", vals=vals("kmer3_corr"), fmt="{:.3f}", higher=True),
+              dict(title="Khớp motif yếu tố phiên mã (JASPAR) ↑", vals=vals("jaspar_corr"), fmt="{:.3f}", higher=True),
+              dict(title="Độ tự nhiên so với gốc (log-lik) ↑", vals=vals("app_loglik_med", pre_ll), fmt="{:+.0f}", higher=True),
+              dict(title="Độ đa dạng (Entropy) ↑", vals=vals("entropy_med"), fmt="{:.0f}", higher=True)]
+    hbars("DNA — so sánh toàn bộ phương pháp", panels, rows, "dna_tatca.png", out,
+          "Số in đậm = tốt nhất mỗi thước đo. Bài báo: 3 seed. SELF-TM: kết quả của mình. * (gạch chéo) = mình chạy lại trong pipeline của mình (λ = 0.2, 3 seed mới). \"—\" = chưa tính.",
+          [("SELF-TM (λ = 0.2)", C["SELF"]), ("SELF-TM (λ = 0.05)", C["SELF2"]), ("DRAKES", C["DRAKES"]), ("SDPO", C["SDPO"]), ("phương pháp khác", "#cfcec8")])
 
 
 def main():
@@ -306,11 +220,11 @@ def main():
     style()
     os.makedirs(a.out, exist_ok=True)
     df, final, ref, pub = load(a.results_dir)
-    best, best2 = fig_sosanh(final, ref, pub, a.out)
+    _, best, best2 = selftm_points(final)
     print("SELF-TM λ=0,2 (chốt trước):", best, "| SELF-TM λ=0,05 (S2):", best2)
     fig_selftm(df, a.out)
-    fig_bang(final, pub, a.out)
-    print("đã ghi 3 hình vào", a.out)
+    fig_tatca(final, pub, a.out)
+    print("đã ghi 2 hình vào", a.out)
 
 
 if __name__ == "__main__":

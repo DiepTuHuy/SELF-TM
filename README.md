@@ -50,7 +50,7 @@ Mặc định dữ liệu nằm ở `data_and_model/` (trên Kaggle: `/tmp/data_
 
 ## Kết quả thực nghiệm
 
-Mỗi benchmark có 2 hình: **so sánh SELF-TM với DRAKES và SDPO**, và **ảnh hưởng của từng siêu tham số của SELF-TM** (λ, α, ε, temper, buf, n_sub, lr). Số của DRAKES và SDPO lấy từ
+Số của DRAKES và SDPO lấy từ
 bài báo của họ — [DRAKES (arXiv 2410.13643)](https://arxiv.org/abs/2410.13643), [SDPO (arXiv 2507.04832)](https://arxiv.org/abs/2507.04832),
 mã SDPO: [hanjq17/discrete-diffusion-sdpo](https://github.com/hanjq17/discrete-diffusion-sdpo) (repo chỉ có mã, không kèm kết quả) —
 và nằm trong `selftm_*/results/published_baselines.csv` kèm nguồn từng dòng. Số của SELF-TM nằm trong `selftm_*/results/results.csv`.
@@ -59,22 +59,18 @@ Vẽ lại bằng `python selftm_dna/visualize_results.py` và `python selftm_pr
 Ba phương pháp dùng thông tin khác nhau, nên đọc kèm ghi chú trên hình: DRAKES truyền gradient qua reward; SDPO học offline từ dữ
 liệu có nhãn; SELF-TM chỉ gọi reward như hộp đen, 96 000 lần.
 
-Mỗi benchmark có 3 hình: **so sánh SELF-TM với DRAKES và SDPO** (biểu đồ cột), **bảng số liệu toàn bộ phương pháp** (như Bảng 1 / 2 của SDPO),
-và **ảnh hưởng của từng siêu tham số của SELF-TM**.
+Mỗi benchmark có 2 hình: **biểu đồ so sánh toàn bộ phương pháp** (11 phương pháp trong Bảng 1 / 2 của SDPO, kèm SELF-TM) và
+**ảnh hưởng của từng siêu tham số của SELF-TM** (λ, α, ε, temper, buf, n_sub, lr).
 
 **DNA** — tinh chỉnh mô hình sinh DNA để enhancer hoạt động mạnh ở tế bào gan (HepG2):
 
-![DNA: so sánh](selftm_dna/figures/dna_sosanh.png)
-
-![DNA: bảng](selftm_dna/figures/dna_bang.png)
+![DNA: toàn bộ phương pháp](selftm_dna/figures/dna_tatca.png)
 
 ![DNA: siêu tham số của SELF-TM](selftm_dna/figures/dna_selftm.png)
 
 **Protein** — thiết kế chuỗi acid amin cho khung xương 3D cho trước sao cho protein bền. SELF-TM mới chạy seed 0 (chưa có seed mới):
 
-![Protein: so sánh](selftm_protein/figures/protein_sosanh.png)
-
-![Protein: bảng](selftm_protein/figures/protein_bang.png)
+![Protein: toàn bộ phương pháp](selftm_protein/figures/protein_tatca.png)
 
 ![Protein: siêu tham số của SELF-TM](selftm_protein/figures/protein_selftm.png)
 

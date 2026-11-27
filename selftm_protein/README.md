@@ -14,7 +14,7 @@ Dữ liệu ProteinDPO: 339 xương sống train + 10 valid + 12 test (wild-type
 | `protein_oracle/oracle.py` | oracle ddG (thuần PyTorch) |
 | `utils.py` | unpickler giới hạn để nạp checkpoint / pickle gốc, đọc file trên HTTP Range |
 | `results/` | kết quả đã gộp của đợt quét S2 (`results.csv` 277 dòng, `table_F_final.csv`, `log.txt`) và `published_baselines.csv` (số công bố của DRAKES, SDPO, mô hình gốc, kèm nguồn) |
-| `visualize_results.py` | vẽ kết quả trong `results/` → `figures/` (`protein_sosanh.png`, `protein_selftm.png`) |
+| `visualize_results.py` | vẽ kết quả trong `results/` → `figures/` (`protein_tatca.png`, `protein_selftm.png`) |
 | `env.sh` | cài thư viện |
 
 ## Data
@@ -43,10 +43,12 @@ và SDPO đo trong bài báo (pipeline đã đối chiếu với số công bố
 26 lần chạy** (vạch mảnh = min–max); scRMSD chỉ có cho 17 lần được gập bằng ESMFold. Chưa có seed mới nên chưa có phép "chọn cấu hình rồi đo
 lại" như ở DNA.
 
-![protein_sosanh](figures/protein_sosanh.png)
+**So sánh toàn bộ phương pháp** (biểu đồ cột, mỗi ô một thước đo như Bảng 2 của SDPO): 11 phương pháp trong bài báo và SELF-TM (trung vị 26 lần chạy). Success Rate và Entropy chưa được SELF-TM tính nên để "—".
+
+![protein_tatca](figures/protein_tatca.png)
 
 **Ảnh hưởng của từng siêu tham số** (ý nghĩa λ, α, ε, temper, buf, n_sub, lr: xem bảng trong [README của DNA](../selftm_dna/README.md)).
-Mỗi cột là trung vị của nhóm thấp / vừa / cao, đo tại bước 188 (1/4 ngân sách) bằng bộ lấy mẫu của SELF-TM nên số thấp hơn hình so sánh;
+Mỗi cột là trung vị của nhóm thấp / vừa / cao, đo tại bước 188 (1/4 ngân sách) bằng bộ lấy mẫu của SELF-TM nên số thấp hơn hình so sánh toàn bộ phương pháp;
 chỉ 34 job nên mỗi nhóm chỉ vài job (nhóm buf cao chỉ có 3).
 
 ![protein_selftm](figures/protein_selftm.png)

@@ -13,7 +13,7 @@ ATAC dùng để báo cáo: Pred-Activity, ATAC-Acc, tương quan 3-mer với to
 | `utils.py` | unpickler giới hạn để nạp checkpoint gốc, đọc file trên HTTP Range |
 | `prior_results/` | kết quả các đợt D1 (144 dòng) và D2 (837 dòng). Trước đây nhúng dạng base64 trong file; job đã có kết quả sẽ không chạy lại |
 | `results/` | kết quả đã gộp của D1 + D2 + đợt quét S2 (`results.csv` 1 401 dòng, `table_D_final.csv`, `table_P1_board_l0.2.csv`, `log.txt`) và `published_baselines.csv` (số công bố của DRAKES, SDPO, mô hình gốc, kèm nguồn) |
-| `visualize_results.py` | vẽ kết quả trong `results/` → `figures/` (`dna_sosanh.png`, `dna_selftm.png`) |
+| `visualize_results.py` | vẽ kết quả trong `results/` → `figures/` (`dna_tatca.png`, `dna_selftm.png`) |
 | `env.sh` | cài thư viện |
 
 ## Data
@@ -39,13 +39,6 @@ bản gọn của oracle đặt trong `data_and_model/selftm_processed/dna/`.
 python visualize_results.py                # đọc results/, ghi figures/*.png (vài giây, không cần GPU)
 ```
 
-**So sánh với DRAKES và SDPO** (số của hai phương pháp này là số công bố trong bài báo, 3 seed). Hai điểm SELF-TM: λ = 0,2 là
-cấu hình chốt trước, đo trên 3 seed mới (2–4); λ = 0,05 là cấu hình tốt nhất của đợt quét S2, chọn và đo trên cùng seed 0–1 (nên hơi
-lạc quan), đọc theo bộ lấy mẫu của DRAKES (`@mdlm`). λ = 0,05 được chọn vì ở đó mô hình lệch gốc xa gần bằng DRAKES (KL_path 28,5
-so với 30,8). Pipeline của mình đánh giá lại DRAKES ra 5,69 / 94,4% / 0,888 / −264, khớp số công bố.
-
-![dna_sosanh](figures/dna_sosanh.png)
-
 Các siêu tham số của SELF-TM (hình `*_selftm.png` cho thấy ảnh hưởng của từng cái):
 
 | Tên | Trong mã | Ý nghĩa |
@@ -57,6 +50,16 @@ Các siêu tham số của SELF-TM (hình `*_selftm.png` cho thấy ảnh hưở
 | buf | `buf` | replay buffer: số lô gần nhất được dùng lại ở mỗi lần cập nhật |
 | n_sub | `n_sub` | số bước khử nhiễu ngẫu nhiên được chọn trên mỗi đường sinh, ở mỗi epoch |
 | lr | `lr` | tốc độ học (learning rate) |
+
+**So sánh toàn bộ phương pháp** (biểu đồ cột, mỗi ô một thước đo như Bảng 1 của SDPO): 11 phương pháp trong bài báo (số công bố, 3 seed, lấy từ
+`results/published_baselines.csv`), hai dòng SELF-TM, và RKL-PPO, WDCE mình chạy lại trong pipeline của mình (λ = 0,2, cấu hình chọn trên
+seed 0–1, đo trên seed 2–4). JASPAR và Entropy chưa được SELF-TM tính nên để "—".
+
+Hai dòng SELF-TM: **λ = 0,2** là cấu hình chốt trước, đo trên 3 seed mới (2–4); **λ = 0,05** là cấu hình tốt nhất của đợt quét S2, chọn và đo
+trên cùng seed 0–1 (nên hơi lạc quan), đọc theo bộ lấy mẫu của DRAKES (`@mdlm`). λ = 0,05 được chọn vì ở đó mô hình lệch gốc xa gần bằng
+DRAKES (KL_path 28,5 so với 30,8). Pipeline của mình đánh giá lại DRAKES ra 5,69 / 94,4% / 0,888 / −264, khớp số công bố.
+
+![dna_tatca](figures/dna_tatca.png)
 
 **Ảnh hưởng của từng siêu tham số** (16 cấu hình của đợt quét S2 × 3 λ × 2 seed = 84 job). Mỗi siêu tham số chia các job thành nhóm
 thấp / vừa / cao, mỗi cột là trung vị của nhóm; thang y dùng chung trên mỗi hàng nên so được giữa các siêu tham số. Đo tại **bước 188
