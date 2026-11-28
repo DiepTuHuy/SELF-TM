@@ -1,6 +1,7 @@
-"""Trực quan hoá KẾT QUẢ benchmark DNA — 2 hình:
+"""Trực quan hoá KẾT QUẢ benchmark DNA — 3 hình:
 
      dna_selftm.png  Ảnh hưởng của từng siêu tham số của SELF-TM (λ, α, ε, temper, buf, n_sub, lr) lên các chỉ số (đợt quét S2)
+     dna_sosanh.png  Biểu đồ cột so sánh SELF-TM với DRAKES và SDPO (4 thước đo SELF-TM đã tính)
      dna_tatca.png   Biểu đồ cột so sánh toàn bộ phương pháp của Bảng 1 SDPO (11 phương pháp trong bài báo + SELF-TM + RKL-PPO, WDCE mình chạy)
 
    Nguồn số liệu
@@ -212,6 +213,58 @@ def fig_tatca(final, pub, out):
           [("SELF-TM (λ = 0.2)", C["SELF"]), ("SELF-TM (λ = 0.05)", C["SELF2"]), ("DRAKES", C["DRAKES"]), ("SDPO", C["SDPO"]), ("phương pháp khác", "#cfcec8")])
 
 
+def vbars(fig_title, panels, bars, fname, out, note):
+    """Biểu đồ cột dọc 2×2: mỗi ô = một thước đo, mỗi cột = một phương pháp (cùng thứ tự và màu ở mọi ô). Số in đậm = tốt nhất.
+       bars: list dict(label, color). panels: list dict(title, vals (cùng thứ tự bars), fmt, higher)."""
+    fig, axes = plt.subplots(2, 2, figsize=(11.5, 8.2))
+    x = np.arange(len(bars))
+    for a, pn in zip(axes.ravel(), panels):
+        v = np.array(pn["vals"], float)
+        best = v.max() if pn["higher"] else v.min()
+        lo, hi = min(0.0, v.min()), max(0.0, v.max())
+        span = (hi - lo) or 1.0
+        for i, (b, val) in enumerate(zip(bars, v)):
+            a.bar(i, val, width=0.62, color=b["color"], zorder=2)
+            isb = abs(val - best) < 1e-12
+            a.annotate(pn["fmt"].format(val), (i, val), xytext=(0, 4 if val >= 0 else -4), textcoords="offset points",
+                       ha="center", va="bottom" if val >= 0 else "top", fontsize=13 if isb else 11.5, fontweight="bold" if isb else "normal")
+        a.set_ylim(lo - (0.16 * span if lo < 0 else 0), hi + 0.16 * span)
+        a.axhline(0, color=INK2, lw=0.9, zorder=3)
+        a.set_xticks(x, [b["label"] for b in bars], fontsize=10.5)
+        for t, b in zip(a.get_xticklabels(), bars):
+            t.set_fontweight("bold" if b.get("ours") else "normal")
+        a.set_yticks([])
+        a.grid(False)
+        a.spines["left"].set_visible(False)
+        a.tick_params(axis="x", length=0)
+        a.set_title(pn["title"], loc="left", fontsize=13, fontweight="bold", pad=10)
+    fig.text(0.012, 0.985, fig_title, fontsize=15, fontweight="bold", va="top")
+    import textwrap
+    fig.text(0.012, 0.012, "\n".join(textwrap.wrap(note, 135)), fontsize=9.5, color=INK2, va="bottom")
+    fig.tight_layout(rect=(0, 0.075, 1, 0.94), h_pad=2.6, w_pad=2.0)
+    fig.savefig(os.path.join(out, fname), dpi=150)
+    plt.close(fig)
+
+
+def fig_sosanh(final, pub, out):
+    """So sánh trực tiếp SELF-TM với DRAKES và SDPO (số công bố, trung bình 3 seed) trên 4 thước đo mà SELF-TM đã tính."""
+    S, _, _ = selftm_points(final)
+    pre_ll = float(pub.loc["Pretrained", "app_loglik_med"])
+    me = {k: {"act": float(S[k].act.mean()), "atac": float(S[k].atac.mean()), "k3": float(S[k].k3.mean()), "ll": float(S[k].ll.mean())}
+          for k in ("SELF", "SELF2")}
+    bars = [dict(label="DRAKES", color=C["DRAKES"]), dict(label="SDPO", color=C["SDPO"]),
+            dict(label="SELF-TM\nλ = 0,2", color=C["SELF"], ours=True), dict(label="SELF-TM\nλ = 0,05", color=C["SELF2"], ours=True)]
+    def vals(pk, k, base=0.0):
+        return [float(pub.loc["DRAKES", pk]) - base, float(pub.loc["SDPO", pk]) - base, me["SELF"][k] - base, me["SELF2"][k] - base]
+    panels = [dict(title="Hoạt tính ↑", vals=vals("pred_activity_med", "act"), fmt="{:.2f}", higher=True),
+              dict(title="ATAC-Acc (%) ↑", vals=vals("atac_acc_pct", "atac"), fmt="{:.1f}", higher=True),
+              dict(title="Giống DNA tự nhiên (3-mer) ↑", vals=vals("kmer3_corr", "k3"), fmt="{:.3f}", higher=True),
+              dict(title="Độ tự nhiên so với gốc (log-lik) ↑", vals=vals("app_loglik_med", "ll", pre_ll), fmt="{:+.0f}", higher=True)]
+    vbars("DNA — SELF-TM so với DRAKES và SDPO", panels, bars, "dna_sosanh.png", out,
+          "Số in đậm = tốt nhất mỗi thước đo. DRAKES, SDPO: số công bố (3 seed). SELF-TM: λ = 0,2 là cấu hình chốt trước (3 seed mới); "
+          "λ = 0,05 là cấu hình tốt nhất đợt quét S2 (seed 0–1). SELF-TM chưa tính JASPAR và Entropy.")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--results-dir", default=os.path.join(_HERE, "results"))
@@ -224,7 +277,8 @@ def main():
     print("SELF-TM λ=0,2 (chốt trước):", best, "| SELF-TM λ=0,05 (S2):", best2)
     fig_selftm(df, a.out)
     fig_tatca(final, pub, a.out)
-    print("đã ghi 2 hình vào", a.out)
+    fig_sosanh(final, pub, a.out)
+    print("đã ghi 3 hình vào", a.out)
 
 
 if __name__ == "__main__":

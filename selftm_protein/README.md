@@ -14,7 +14,9 @@ Dữ liệu ProteinDPO: 339 xương sống train + 10 valid + 12 test (wild-type
 | `protein_oracle/oracle.py` | oracle ddG (thuần PyTorch) |
 | `utils.py` | unpickler giới hạn để nạp checkpoint / pickle gốc, đọc file trên HTTP Range |
 | `results/` | kết quả đã gộp của đợt quét S2 (`results.csv` 277 dòng, `table_F_final.csv`, `log.txt`) và `published_baselines.csv` (số công bố của DRAKES, SDPO, mô hình gốc, kèm nguồn) |
-| `visualize_results.py` | vẽ kết quả trong `results/` → `figures/` (`protein_tatca.png`, `protein_selftm.png`) |
+| `visualize_results.py` | vẽ kết quả trong `results/` → `figures/` (`protein_sosanh.png`, `protein_tatca.png`, `protein_selftm.png`) |
+| `visualize_data.py` | đặc điểm dataset → `figures/protein_dulieu.png` (đọc `f_bank.pt`, vài giây) |
+| `visualize_sample.py` | dự đoán trên một xương sống → `figures/protein_mau.png` (mô hình gốc + DRAKES + oracle ddG trên CPU, ~3 phút) |
 | `env.sh` | cài thư viện |
 
 ## Data
@@ -35,6 +37,8 @@ python dataloader_proteindpo.py              # ~105 MB; thêm --rebuild để d�
 
 ```bash
 python visualize_results.py                # đọc results/, ghi figures/*.png (vài giây, không cần GPU)
+python visualize_data.py                   # hình đặc điểm dataset
+python visualize_sample.py                 # hình dự đoán một mẫu (CPU đủ)
 ```
 
 Dữ liệu hiện có chỉ gồm SELF-TM: 18 cấu hình S2 × 2 λ, seed 0, 34 job (2 job không có dòng kết quả nào), trong đó 26 job chạy đủ ngân
@@ -44,6 +48,10 @@ và SDPO đo trong bài báo (pipeline đã đối chiếu với số công bố
 lại" như ở DNA.
 
 **So sánh toàn bộ phương pháp** (biểu đồ cột, mỗi ô một thước đo như Bảng 2 của SDPO): 11 phương pháp trong bài báo và SELF-TM (trung vị 26 lần chạy). Success Rate và Entropy chưa được SELF-TM tính nên để "—".
+
+**SELF-TM so với DRAKES và SDPO** (`protein_sosanh.png`): bốn thước đo mà SELF-TM đã tính (trung vị 26 lần chạy so với số công bố của DRAKES và SDPO).
+
+![protein_sosanh](figures/protein_sosanh.png)
 
 ![protein_tatca](figures/protein_tatca.png)
 
@@ -70,3 +78,18 @@ python finetune_selftm.py --merge --results-dir <thư mục chứa results*.json
 
 Kết quả ghi vào `outputs/hupo_results_s2p_s<k>/`: `log.txt`, `results.jsonl`, `results.csv`, `table_F_final.csv`,
 `partF.png`, `samples/`, `models/`, `cache/`. Gửi `log.txt` + `results.jsonl` của cả 6 account rồi gộp bằng `--merge`.
+
+## Đặc điểm dataset và dự đoán trên một mẫu
+
+![protein_dulieu](figures/protein_dulieu.png)
+
+361 xương sống: 339 huấn luyện, 10 kiểm định, 12 kiểm tra; dài 33–74 acid amin; hơn một nửa là protein tự nhiên (mã PDB), phần còn lại là protein thiết kế trên máy.
+Chuỗi gốc không có cysteine nào.
+
+![protein_mau](figures/protein_mau.png)
+
+Một mẫu = một xương sống của tập kiểm tra (xương sống đầu tiên, 1F0M, 66 acid amin; chọn theo quy tắc ghi trước). 32 chuỗi mỗi mô hình bằng bộ lấy mẫu
+flow-matching của DRAKES (mô hình gốc và DRAKES sinh lại, seed 0; SELF-TM đọc từ `results/samples/F_l0.0125_S2_a.1917_…_s0.npy`, 1536 chuỗi = 12 xương sống × 128, lấy 32 chuỗi đầu của mỗi xương sống). SELF-TM là cấu hình J_low cao nhất ở λ = 0,0125 (seed 0, đủ ngân sách), một lần chạy chứ không phải trung bình; oracle ddG bản 'eval' chấm độ bền. Ô B cho thấy cả 12 xương sống: **ở xương sống đầu tiên DRAKES gần như không hơn mô hình gốc**
+(trung vị +0,48 so với +0,76 trong lần chạy vẽ hình), trong khi trên cả 12 xương sống DRAKES hơn rõ (trung vị của 12 xương sống: +1,02 so với −0,39; gộp mọi chuỗi: +1,12 so với −0,53, khớp số công bố +1,095 và −0,544).
+Mẫu này vì thế **không đại diện** cho mức cải thiện trung bình của hai mô hình đối chứng; nó được giữ vì đã chọn trước. Ngược lại SELF-TM ở xương sống này
+đạt ddG trung vị +2,28 và 97% chuỗi có ddG > 0 (trên cả 12 xương sống: trung vị của các trung vị +1,34, so với DRAKES +1,02). scRMSD không có trong hình (cần ESMFold).

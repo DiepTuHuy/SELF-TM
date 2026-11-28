@@ -13,7 +13,9 @@ ATAC dùng để báo cáo: Pred-Activity, ATAC-Acc, tương quan 3-mer với to
 | `utils.py` | unpickler giới hạn để nạp checkpoint gốc, đọc file trên HTTP Range |
 | `prior_results/` | kết quả các đợt D1 (144 dòng) và D2 (837 dòng). Trước đây nhúng dạng base64 trong file; job đã có kết quả sẽ không chạy lại |
 | `results/` | kết quả đã gộp của D1 + D2 + đợt quét S2 (`results.csv` 1 401 dòng, `table_D_final.csv`, `table_P1_board_l0.2.csv`, `log.txt`) và `published_baselines.csv` (số công bố của DRAKES, SDPO, mô hình gốc, kèm nguồn) |
-| `visualize_results.py` | vẽ kết quả trong `results/` → `figures/` (`dna_tatca.png`, `dna_selftm.png`) |
+| `visualize_results.py` | vẽ kết quả trong `results/` → `figures/` (`dna_sosanh.png`, `dna_tatca.png`, `dna_selftm.png`) |
+| `visualize_data.py` | đặc điểm dataset Gosai → `figures/dna_dulieu.png` (đọc `gosai_all.csv.gz`, vài giây) |
+| `visualize_sample.py` | dự đoán trên một mẫu → `figures/dna_mau.png` (chạy mô hình gốc + DRAKES trên CPU, ~3 phút) |
 | `env.sh` | cài thư viện |
 
 ## Data
@@ -37,6 +39,8 @@ bản gọn của oracle đặt trong `data_and_model/selftm_processed/dna/`.
 
 ```bash
 python visualize_results.py                # đọc results/, ghi figures/*.png (vài giây, không cần GPU)
+python visualize_data.py                   # hình đặc điểm dataset
+python visualize_sample.py                 # hình dự đoán một mẫu (CPU đủ)
 ```
 
 Các siêu tham số của SELF-TM (hình `*_selftm.png` cho thấy ảnh hưởng của từng cái):
@@ -58,6 +62,12 @@ seed 0–1, đo trên seed 2–4). JASPAR và Entropy chưa được SELF-TM tí
 Hai dòng SELF-TM: **λ = 0,2** là cấu hình chốt trước, đo trên 3 seed mới (2–4); **λ = 0,05** là cấu hình tốt nhất của đợt quét S2, chọn và đo
 trên cùng seed 0–1 (nên hơi lạc quan), đọc theo bộ lấy mẫu của DRAKES (`@mdlm`). λ = 0,05 được chọn vì ở đó mô hình lệch gốc xa gần bằng
 DRAKES (KL_path 28,5 so với 30,8). Pipeline của mình đánh giá lại DRAKES ra 5,69 / 94,4% / 0,888 / −264, khớp số công bố.
+
+**SELF-TM so với DRAKES và SDPO** (`dna_sosanh.png`): bốn thước đo mà SELF-TM đã tính, cột = số công bố của DRAKES, SDPO và hai dòng SELF-TM ở trên.
+
+![dna_sosanh](figures/dna_sosanh.png)
+
+**Toàn bộ phương pháp** (`dna_tatca.png`):
 
 ![dna_tatca](figures/dna_tatca.png)
 
@@ -89,3 +99,20 @@ python finetune_selftm.py --merge --results-dir <thư mục chứa results*.json
 Kết quả ghi vào `outputs/hupo_results_s2d_s<k>/`: `log.txt`, `results.jsonl`, `results.csv`, `table_D_final.csv`,
 `table_P1_board_*.csv`, `partD.png`, `samples/`, `models/`, `cache/`. Gửi `log.txt` + `results.jsonl` của cả 10
 account rồi gộp bằng `--merge`.
+
+## Đặc điểm dataset và dự đoán trên một mẫu
+
+![dna_dulieu](figures/dna_dulieu.png)
+
+Dữ liệu Gosai et al. (735 156 đoạn enhancer 200 nt, mỗi đoạn có hoạt tính ở HepG2, K562, SK-N-SH). Hoạt tính HepG2 lệch rất mạnh:
+phần lớn gần 0, chỉ 0,1% trên 6,3. Nhóm top 0,1% là nhóm mà thước đo 3-mer so khớp; nhóm này nhiều GC hơn hẳn (G+C = 62% so với 46%) và giàu các 3-mer
+chứa CG.
+
+![dna_mau](figures/dna_mau.png)
+
+Một mẫu = một chuỗi 200 nt. Hình dùng oracle **ATAC** (có sẵn trong repo) để dự đoán chuỗi có "mở" ở 7 dòng tế bào hay không; oracle HepG2 dùng làm
+reward (2,76 GB) không đi kèm repo nên không dùng ở đây. Chuỗi thật là chuỗi có hoạt tính HepG2 cao nhất; chuỗi sinh ra là chuỗi số 0 của mô hình
+gốc, DRAKES (seed 0, sinh lại bằng bộ lấy mẫu MDLM 128 bước) và SELF-TM (đọc từ `results/samples/D_l0.05_S2_a.1129_…_s0.npy`, 640 chuỗi cùng bộ lấy mẫu).
+SELF-TM là cấu hình J_low cao nhất ở λ = 0,05 trên seed 0–1 (cùng cấu hình dòng "SELF-TM λ=0,05" của `dna_tatca.png`), seed 0. Các ô C, D dùng 32 chuỗi đầu của mỗi
+mô hình (SELF-TM: 78% mở ở HepG2, 3-mer 0,84); trên cả 640 chuỗi SELF-TM có 83,6% mở ở HepG2 (đúng số trong `results.csv`), nên số 32 chuỗi nhiễu hơn.
+Ở mẫu này SELF-TM không hơn DRAKES ở hai thước đo C, D (λ = 0,05 chỉ chọn để cùng mức lệch khỏi mô hình gốc, xem trên).

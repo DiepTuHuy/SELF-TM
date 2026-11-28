@@ -11,6 +11,7 @@ Bài thứ ba: **cùng giao thức s2 như hai benchmark DRAKES, chỉ đổi b�
 | `models/qwen3_mdlm.py` | Qwen3 attention hai chiều + LoRA (thuần PyTorch) |
 | `oracle.py` | reward: so đáp số (ưu tiên `\boxed{}`, rồi `####`, rồi số cuối cùng) |
 | `env.sh` | cài thư viện |
+| `visualize_data.py` | đặc điểm dataset → `figures/gsm8k_dulieu.png` (chỉ đọc `data_and_model/gsm8k/*.jsonl`, vài giây) |
 
 ## Data
 
@@ -43,3 +44,13 @@ từ vựng thu gọn V' (3 072 token, chọn từ dữ liệu nên mọi máy c
 
 Kết quả ghi vào `outputs/hupo_results_s2g/`: `log.txt`, `results.jsonl`, `results.csv`, `table_G_final.csv`,
 `partG.png`, `samples/`, `models/`, `cache/`, `plan.json`, `sha.json`.
+
+## Đặc điểm dataset
+
+```bash
+python visualize_data.py                   # ghi figures/gsm8k_dulieu.png
+```
+
+![gsm8k_dulieu](figures/gsm8k_dulieu.png)
+
+7 473 bài huấn luyện + 1 319 bài kiểm tra; đề trung vị 42 từ; hơn nửa số bài cần 2–3 phép tính; gần một nửa đáp số có 2 chữ số.

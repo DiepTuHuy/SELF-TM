@@ -1,6 +1,7 @@
-"""Trực quan hoá KẾT QUẢ benchmark protein (DRAKES inverse folding) — 2 hình:
+"""Trực quan hoá KẾT QUẢ benchmark protein (DRAKES inverse folding) — 3 hình:
 
      protein_selftm.png  Ảnh hưởng của từng siêu tham số của SELF-TM (λ, α, ε, temper, buf, n_sub, lr) lên các chỉ số
+     protein_sosanh.png  Biểu đồ cột so sánh SELF-TM với DRAKES và SDPO (4 thước đo SELF-TM đã tính)
      protein_tatca.png   Biểu đồ cột so sánh toàn bộ phương pháp của Bảng 2 SDPO (11 phương pháp trong bài báo + SELF-TM)
 
    Nguồn số liệu
@@ -190,6 +191,55 @@ def fig_tatca(done, pub, out):
           [("SELF-TM", C["SELF"]), ("DRAKES", C["DRAKES"]), ("SDPO", C["SDPO"]), ("phương pháp khác", "#cfcec8"), ("mô hình gốc", GRAYC)])
 
 
+def vbars(fig_title, panels, bars, fname, out, note):
+    """Biểu đồ cột dọc 2×2: mỗi ô = một thước đo, mỗi cột = một phương pháp (cùng thứ tự và màu ở mọi ô). Số in đậm = tốt nhất.
+       bars: list dict(label, color). panels: list dict(title, vals (cùng thứ tự bars), fmt, higher)."""
+    fig, axes = plt.subplots(2, 2, figsize=(11.5, 8.2))
+    x = np.arange(len(bars))
+    for a, pn in zip(axes.ravel(), panels):
+        v = np.array(pn["vals"], float)
+        best = v.max() if pn["higher"] else v.min()
+        lo, hi = min(0.0, v.min()), max(0.0, v.max())
+        span = (hi - lo) or 1.0
+        for i, (b, val) in enumerate(zip(bars, v)):
+            a.bar(i, val, width=0.62, color=b["color"], zorder=2)
+            isb = abs(val - best) < 1e-12
+            a.annotate(pn["fmt"].format(val), (i, val), xytext=(0, 4 if val >= 0 else -4), textcoords="offset points",
+                       ha="center", va="bottom" if val >= 0 else "top", fontsize=13 if isb else 11.5, fontweight="bold" if isb else "normal")
+        a.set_ylim(lo - (0.16 * span if lo < 0 else 0), hi + 0.16 * span)
+        a.axhline(0, color=INK2, lw=0.9, zorder=3)
+        a.set_xticks(x, [b["label"] for b in bars], fontsize=10.5)
+        for t, b in zip(a.get_xticklabels(), bars):
+            t.set_fontweight("bold" if b.get("ours") else "normal")
+        a.set_yticks([])
+        a.grid(False)
+        a.spines["left"].set_visible(False)
+        a.tick_params(axis="x", length=0)
+        a.set_title(pn["title"], loc="left", fontsize=13, fontweight="bold", pad=10)
+    fig.text(0.012, 0.985, fig_title, fontsize=15, fontweight="bold", va="top")
+    import textwrap
+    fig.text(0.012, 0.012, "\n".join(textwrap.wrap(note, 135)), fontsize=9.5, color=INK2, va="bottom")
+    fig.tight_layout(rect=(0, 0.075, 1, 0.94), h_pad=2.6, w_pad=2.0)
+    fig.savefig(os.path.join(out, fname), dpi=150)
+    plt.close(fig)
+
+
+def fig_sosanh(done, pub, out):
+    """So sánh trực tiếp SELF-TM với DRAKES và SDPO (số công bố, trung bình 3 seed) trên 4 thước đo mà SELF-TM đã tính."""
+    mine = {"pred_ddg_med": float(done.ddg.median()), "pos_frac_pct": float(done.pos.median()), "scrmsd_med": float(done.scrmsd.median()),
+            "scrmsd_lt2_pct": float(done.lt2.median())}
+    bars = [dict(label="DRAKES", color=C["DRAKES"]), dict(label="SDPO", color=C["SDPO"]), dict(label="SELF-TM", color=C["SELF"], ours=True)]
+    def vals(pk):
+        return [float(pub.loc["DRAKES", pk]), float(pub.loc["SDPO", pk]), mine[pk]]
+    panels = [dict(title="Độ bền dự đoán (Pred-ddG) ↑", vals=vals("pred_ddg_med"), fmt="{:.2f}", higher=True),
+              dict(title="Chuỗi \"bền\" (%(ddG>0)) ↑", vals=vals("pos_frac_pct"), fmt="{:.1f}", higher=True),
+              dict(title="Lệch cấu trúc (scRMSD, Å) ↓", vals=vals("scrmsd_med"), fmt="{:.2f}", higher=False),
+              dict(title="Chuỗi gập đúng (%(scRMSD<2)) ↑", vals=vals("scrmsd_lt2_pct"), fmt="{:.1f}", higher=True)]
+    vbars("Protein — SELF-TM so với DRAKES và SDPO", panels, bars, "protein_sosanh.png", out,
+          f"Số in đậm = tốt nhất mỗi thước đo. DRAKES, SDPO: số công bố (3 seed). SELF-TM: trung vị {len(done)} lần chạy đủ ngân sách (seed 0, "
+          "bộ lấy mẫu của DRAKES). SELF-TM chưa tính Success Rate và Entropy.")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--results-dir", default=os.path.join(_HERE, "results"))
@@ -201,7 +251,8 @@ def main():
     print(f"{len(done)} lần chạy đủ ngân sách có số đo @fm; {int(done.scrmsd.notna().sum())} có scRMSD")
     fig_selftm(pd.read_csv(os.path.join(a.results_dir, "results.csv")), a.out)
     fig_tatca(done, pub, a.out)
-    print("đã ghi 2 hình vào", a.out)
+    fig_sosanh(done, pub, a.out)
+    print("đã ghi 3 hình vào", a.out)
 
 
 if __name__ == "__main__":
